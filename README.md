@@ -16,7 +16,7 @@ Finance job posts ask for rolling forecasts, drivers, scenarios and variance ana
 
 ## Live demo
 
-[Open the app](https://abishekrajeshh.github.io/rolling-forecast-builder/)
+[Open the app](https://abishekrajesh.netlify.app/rolling-forecast-builder/)
 
 ## What it does
 
