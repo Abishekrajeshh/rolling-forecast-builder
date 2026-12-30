@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="A 12 month rolling forecast built from visits, staffing, overtime, pay and price. See what moved it, whether the budget is realistic, and what to do next.">
+<title>Rolling Forecast Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#fbfbfa;--card:#fff;--ink:#17282c;--soft:#5f6c6f;--line:#e6e8e6;--quiet:#c3cac9;--up:#2a78d6;--down:#e34948;--btn:#1f2324;--btnink:#fff;--warn:#fff3d6;--warnline:#d9a520;--err:#a82424;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--card:#1f2121;--ink:#e9ecea;--soft:#a3adab;--line:#343938;--quiet:#5a6462;--up:#3987e5;--down:#e66767;--btn:#edf1f4;--btnink:#10161b;--warn:#332a12;--warnline:#c4972a;--err:#ff9c9c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main,header,footer{max-width:920px;margin:auto;padding:0 20px}
+header{padding-top:36px}
+h1{font-size:1.65rem;line-height:1.25;letter-spacing:-.015em;margin:0 0 6px;font-weight:500}
+h2{font-size:1.1rem;font-weight:600;margin:0 0 4px}
+h3{font-size:1rem;font-weight:600;margin:0}
+p{margin:0 0 12px;max-width:66ch}.soft{color:var(--soft)}
+.lead{margin:0}
+section{margin:34px 0}
+button,.file{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;display:inline-block}
+button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.link{border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+:focus-visible,.file:focus-within{outline:3px solid var(--up);outline-offset:2px}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+input[type=number]{width:8.5em;font-variant-numeric:tabular-nums}input[type=range]{padding:0;accent-color:var(--ink);width:100%}
+textarea{width:100%;resize:vertical}
+[aria-invalid=true]{border-color:var(--err);outline:1px solid var(--err)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600}
+.err{color:var(--err);white-space:pre-line}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin:12px 0 0}.key i,.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+#tip{position:fixed;z-index:5;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 11px;font-size:13px;max-width:270px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;min-width:640px;margin-top:8px}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}.num{text-align:right;font-variant-numeric:tabular-nums}
+footer{padding-bottom:50px;font-size:14px;color:var(--soft)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:18px}
+.fields label{display:block;font-weight:600}.fields input,.fields select{display:block;width:100%;margin-top:6px;font-weight:400}.fields small{display:block;color:var(--soft);font-weight:400;margin-top:5px}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.note{background:var(--warn);border:1px solid var(--warnline);border-radius:12px;padding:14px 16px;margin:16px 0 0;max-width:none}
+.chart{overflow-x:auto}.chart svg{display:block;width:100%;min-width:680px;height:auto;font-family:inherit}
+.chart text{fill:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}.chart text.v{fill:var(--ink);font-weight:600}
+.chart rect[data-tip]:hover{opacity:.8}
+td input{padding:6px 8px;border-radius:8px}td input[type=number]{width:100%;min-width:5.5em;text-align:right}td input[type=text]{width:100%;min-width:9em}
+td.num,th.num{padding-left:10px}tr.sum td{font-weight:600;border-bottom:0}tr.on td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+textarea.csv{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:10px 0}
+.h{height:10px;border-radius:4px;min-width:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){.panel{padding:16px}.fields{grid-template-columns:1fr 1fr}}
+table{min-width:0}table.wide{min-width:640px}
+button.link{background:none;text-align:left}
+.num+td:not(.num),.num+th:not(.num){padding-left:18px}
+</style>
+</head>
+<body>
+<style>
+:root{--bg:#fff;--card:#fff;--line:#dfe5ea;--soft:#55636e;--ink:#15212b;--band:#1d3a5c;--bandink:#fff;--bandsoft:#cbd9e8;--c1:#2a6fc9;--c2:#1d3a5c;--c4:#8fb6e6;--mute:#c9d9ec;--t1:#eaf2fb;--t2:#f2f6fb;--up:#2a6fc9;--down:#8b99a5;--btn:#1d3a5c;--btnink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#11181f;--card:#17212a;--line:#2b3843;--soft:#a5b3be;--ink:#edf2f6;--band:#172c45;--bandink:#fff;--bandsoft:#bccbda;--c1:#6ea8f2;--c2:#cfe0f3;--c4:#3f6596;--mute:#304a68;--t1:#1a2c41;--t2:#182532;--up:#6ea8f2;--down:#7e8d99;--btn:#cfe0f3;--btnink:#11181f}}
+html{scroll-behavior:smooth;scroll-padding-top:76px}body{font-size:17px;line-height:1.55}
+main,.in{max-width:1180px;margin:auto;padding:0 28px}footer{max-width:1180px;padding:0 28px 60px}
+h1,h2,.big,.kpi b,.tree b,.scen b{font-family:"Bricolage Grotesque","Hanken Grotesk",sans-serif}
+h2{font-size:clamp(1.7rem,3.4vw,2.35rem);line-height:1.12;font-weight:600;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}h3{font-size:1.1rem}
+section{margin:84px 0}section>p.soft{font-size:1.08rem;max-width:70ch}
+.band{background:var(--band);color:var(--bandink);padding:30px 0 118px}.band h1{font-size:1.05rem;font-weight:600;letter-spacing:0;margin:0}
+.band .big{font-size:clamp(2.1rem,5.4vw,4.1rem);line-height:1.04;letter-spacing:-.03em;font-weight:600;margin:46px 0 18px;max-width:19ch;text-wrap:balance}.band p{color:var(--bandsoft);font-size:1.18rem;max-width:62ch;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:-84px}
+.kpi{border-radius:16px;padding:20px 22px;border:1px solid var(--line);background:var(--t1)!important;color:var(--ink)}.kpi span{display:block;font-weight:600;font-size:.98rem}.kpi b{display:block;font-size:clamp(1.6rem,3vw,2.3rem);line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:6px 0;font-variant-numeric:tabular-nums}.kpi small{display:block;font-size:.93rem;color:var(--ink)}
+.a1,.a2,.a3,.a4{background:var(--t2)}
+.bar{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);margin-top:34px}.bar .in{display:flex;gap:6px 22px;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}.bar nav{display:flex;gap:4px 18px;overflow-x:auto;white-space:nowrap;font-size:.95rem}.bar nav a{color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.bar nav a:hover{border-color:var(--c1)}.bar strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scen{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.scen button{text-align:left;border-radius:14px;padding:16px 18px;border:2px solid var(--line);display:flex;flex-direction:column;justify-content:flex-start}.scen button[aria-pressed=true]{border-color:var(--c1);background:var(--t1)}.scen span,.scen small{display:block}.scen span{font-weight:600}.scen b{display:block;font-size:1.6rem;font-weight:600;margin:4px 0;font-variant-numeric:tabular-nums}.scen small{color:var(--soft);font-weight:400;font-size:.93rem}
+.pull{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 26px}.pull label{font-weight:600;font-size:1rem}.pull b{float:right;font-variant-numeric:tabular-nums}.pull input{display:block;margin-top:12px;height:28px;accent-color:var(--c1)}
+.top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:end;margin-bottom:16px}.top label{font-weight:600;min-width:0;max-width:100%}.top select{display:block;margin-top:6px;font-weight:400;max-width:100%}
+.panel{border-radius:18px;padding:26px}.panel h3{margin:28px 0 12px}.panel h3:first-child{margin-top:0}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:16px}.read div{border-radius:18px;padding:26px 28px}.read h3{font-size:1.25rem;margin:0 0 10px}.read p,.read li{font-size:1.06rem;max-width:none}.read ul{margin:0;padding-left:1.15em}.read li{margin:0 0 9px}.read p:last-child{margin:0}
+.tree{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.tree>div{border-radius:18px;padding:22px}.tree h3{font-size:1.05rem}.tree b{display:block;font-size:1.75rem;letter-spacing:-.02em;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 14px}.tree dl{margin:0;font-size:.97rem}.tree dl div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent);padding:7px 0}.tree dt{color:var(--ink)}.tree dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.sum-line{font-size:1.12rem;border-left:0;margin:18px 0 0;max-width:none}
+table{font-size:16px}th{font-size:.93rem;color:var(--soft);font-weight:600;vertical-align:bottom}td,th{padding-top:10px;padding-bottom:10px}table.wide{min-width:820px}.tbl{margin-top:6px}td:first-child{min-width:7.5em}
+.fav,.unf{white-space:nowrap}.unf{font-weight:600}
+.chart svg{min-width:760px}.chart text{font-size:12.5px}.key{font-size:15px}
+.tor{display:grid;grid-template-columns:minmax(130px,190px) 1fr 1fr;gap:12px 0;align-items:center;font-size:1rem}.tor i{display:block;height:30px;border-radius:5px;min-width:2px}.tor .l{display:flex;justify-content:flex-end;align-items:center;gap:9px;border-right:2px solid var(--soft)}.tor .r{display:flex;align-items:center;gap:9px}.tor span{font-size:.93rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:1.06rem;border-radius:16px;padding:20px 24px;background:var(--t2);border:0}
+.hires{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px}.hires label{font-size:14px;color:var(--soft)}.hires input{width:100%;margin-top:4px;color:var(--ink)}
+.fields>label{min-width:0}.fields select{max-width:100%}.fields label{font-size:1rem}.fields small{font-size:.9rem}
+.how{columns:2;column-gap:44px}.how p{break-inside:avoid;max-width:none}
+#months td:first-child,#quarters td:first-child{white-space:nowrap}#draft{font-size:1.02rem;line-height:1.6;padding:18px 20px}
+.swipe{display:none;font-size:14px;margin:8px 0 0}
+@media(max-width:900px){.kpis,.scen,.pull,.tree{grid-template-columns:1fr 1fr}.how{columns:1}.read{grid-template-columns:1fr}}
+@media(max-width:700px){main,.in,footer{padding-left:18px;padding-right:18px}section{margin:60px 0}.swipe{display:block}.panel{padding:18px}.kpi{padding:16px}.kpis{gap:10px}.tree>div{padding:16px}.tree b{font-size:1.35rem}.tor{grid-template-columns:1fr 1fr}.tor>em{grid-column:1/3}.read div{padding:20px}.tor span{font-size:.82rem}}
+@media(max-width:430px){.scen,.pull,.tree{grid-template-columns:1fr}}@media(max-width:360px){.fields,.kpis{grid-template-columns:1fr}}
+.tor>em{font-style:normal;font-weight:600}
+</style>
+<header class="band" style="max-width:none"><div class="in"><h1>Rolling Forecast Builder</h1><p class="big" id="lead" aria-live="polite" style="color:inherit"></p><p id="sub"></p></div></header>
+<main><div class="kpis" id="kpis"></div></main>
+<div class="bar"><div class="in" style="width:100%"><nav aria-label="On this page"><a href="#levers">Scenarios</a><a href="#read">My read</a><a href="#moved">What moved</a><a href="#budget">Budget check</a><a href="#pl">P&amp;L</a><a href="#staff">Staffing</a><a href="#risk">Risk</a><a href="#test">Track record</a><a href="#plan">Assumptions</a><a href="#data">Your data</a></nav><strong id="live"></strong></div></div>
+<main>
+<section id="levers" style="margin-top:56px"><h2>What if things change?</h2><p class="soft">Start with the plan, then break it. Each scenario runs through visits, staffing, overtime and cost, so the margin you see already includes the knock-on effects.</p>
+<div class="scen" id="scen"></div><div class="panel"><div class="pull" id="pull"></div></div></section>
+<section><h2>The last 12 months and the next 12</h2><p class="soft" id="charttext"></p><div class="panel"><div class="top"><label>Show<select data-k="show"><option value="margin">Operating margin</option><option value="rev">Revenue</option><option value="visits">Visits delivered</option></select></label></div><div class="chart" id="line"></div><div id="linekey"></div><p class="soft swipe">Swipe sideways to see every month.</p></div></section>
+<section id="read"><h2>My read of the numbers</h2><p class="soft">What I'd say in the forecast review. It rewrites itself when the numbers change.</p><div class="read" id="readout"></div></section>
+<section><h2>How a visit turns into margin</h2><p class="soft">Each block shows the next 12 months. Change one driver and everything after it moves.</p><div class="tree" id="tree"></div><p class="sum-line" id="treetext"></p></section>
+<section id="moved"><h2>What moved the forecast</h2><p class="soft" id="movedtext"></p><div class="panel"><div class="top"><label>Compare with<select data-k="compare" id="compare"></select></label></div><div class="chart" id="bridge"></div><p class="soft swipe">Swipe sideways to see every step.</p></div><h3 style="margin-top:34px">Line by line</h3><p class="soft">A positive variance is favorable and helps margin. A negative one, in brackets, is unfavorable and hurts it.</p><div id="lines"></div></section>
+<section id="budget"><h2>Is the budget realistic?</h2><p class="soft" id="budgettext"></p><div id="budgetcheck"></div><p class="note" id="budgetnote"></p></section>
+<section id="pl"><h2>P&amp;L by quarter</h2><p class="soft">Rolling quarters, starting with the first forecast month. Contribution margin is what's left after staff and supplies, before fixed costs.</p><div id="quarters"></div></section>
+<section id="staff"><h2>Do we have the staff?</h2><p class="soft" id="stafftext"></p><div class="panel"><div class="chart" id="cap"></div><div id="capkey"></div><p class="soft swipe">Swipe sideways to see every month.</p></div><h3 style="margin-top:34px">What each extra hire is worth</h3><p class="soft" id="hiretext"></p><div id="hiring"></div><p class="note" id="hirenote"></p></section>
+<section id="risk"><h2>How much could go wrong?</h2><p class="soft" id="rangetext"></p><div id="range"></div><p class="note" id="cushion"></p><h3 style="margin-top:40px">What margin is most sensitive to</h3><p class="soft">Each driver moves 5% on its own, for all 12 months.</p><div class="panel"><div class="tor" id="matters"></div><div id="torkey"></div></div><p class="sum-line" id="matterstext"></p></section>
+<section id="test"><h2>Has this method been right before?</h2><p class="soft" id="testtext"></p><div class="panel"><div class="chart" id="hist"></div><div id="histkey"></div><p class="soft swipe">Swipe sideways to see every month.</p></div><div class="top" style="margin-top:30px"><label>Forecast demand using<select data-k="method" id="method"></select></label></div><div id="tests"></div><p class="note" id="margintest"></p></section>
+<section id="plan"><h2>Assumptions</h2><p class="soft">The forecast starts from your recent months. Add what you know that the history doesn't.</p><div class="panel"><div id="inputs"></div></div><h3 style="margin-top:34px">Starting point</h3><div id="starts"></div></section>
+<section id="months-s"><h2>Month by month</h2><div id="months"></div><div class="row" style="margin-top:18px"><button type="button" class="main" id="xlsx">Download for Excel, with formulas</button></div></section>
+<section id="data"><h2>Run it on your own numbers</h2><p class="soft">Monthly totals only. Please don't put patient or staff names in here. Your file stays in this browser tab and isn't sent anywhere.</p><div id="load"></div><div class="row" style="margin-top:12px"><button type="button" class="link" id="template">Download the sample file to see the layout</button></div></section>
+<section><h2>Commentary for the forecast package</h2><p class="soft">The numbers fill themselves in. The reasons are yours to write, because the file can't know them.</p><textarea id="draft" rows="15" aria-label="Commentary"></textarea><div class="row" style="margin-top:12px"><button type="button" class="main" id="copy">Copy the commentary</button><button type="button" id="fresh">Write it again from the numbers</button></div></section>
+<section><h2>How it's worked out</h2><div class="how">
+<p><b>Demand.</b> Three simple methods each forecast your past months, seeing only what was known at the time. The one that missed by the least is used, unless you pick another.</p>
+<p><b>Hours needed</b> = demand × hours per visit. Hours per visit comes from the months with overtime in your last 12, because in those months nobody was waiting for work.</p>
+<p><b>Regular hours</b> start from your last 3 months, less people who leave, plus people you hire. New hires are paid in full but work at half speed while they learn.</p>
+<p><b>Overtime</b> covers the gap, up to the limit you set. If there's still a gap, those visits go unfilled and the revenue is lost.</p>
+<p><b>Operating margin</b> = visits delivered × revenue per visit, less staff cost, supplies and fixed costs.</p>
+<p><b>The bridge</b> changes one driver at a time, in the order shown, so the steps always add up to the whole change. A different order would move some dollars between steps.</p>
+<p><b>Budget hours</b> are treated as regular hours, since the file doesn't split out budgeted overtime.</p>
+<p><b>What it can't see.</b> New contracts, closures, bad weather or a new competitor. If you know about one, put it in the assumptions.</p></div></section>
+</main>
+<footer><p>The company and its numbers are made up. Nothing you type leaves this tab, and nothing is saved when you close it.</p></footer>
+<script>
+// Small helpers shared by my finance apps.
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = (a, f = x => x) => a.reduce((t, x) => t + f(x), 0);
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+
+// $38,900 or $1.24M. Direction is said in words, so these drop the sign.
+const money = (n, d = 0) => { n = Math.abs(n); return n >= 999500 ? '$' + (n / 1e6).toFixed(2) + 'M' : '$' + n.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); };
+// Accounting style for tables: brackets when negative.
+const acct = (n, d = 0) => { const t = '$' + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); return n < 0 && /[1-9]/.test(t) ? `(${t})` : t; };
+const pct = (n, d = 1) => (Math.abs(n) * 100).toFixed(d) + '%';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function table(heads, rows, sumRow) {
+  const cell = (c, t, i) => `<${t}${heads[i][0] === '#' ? ' class="num"' : ''}>${c}</${t}>`;
+  return `<div class="tbl"><table${heads.length > 4 ? ' class="wide"' : ''}><thead><tr>${heads.map((h, i) => cell(h.replace('#', ''), 'th', i)).join('')}</tr></thead><tbody>${
+    rows.map((r, n) => `<tr${sumRow && n === rows.length - 1 ? ' class="sum"' : ''}>${r.map((c, i) => cell(c, 'td', i)).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const limits = a => (/step=/.test(a) ? '' : 'step="any" ') + (/min=/.test(a) ? '' : 'min="0" ') + a;
+const numIn = (k, v, label, a = '') => `<input type="number" ${limits(a)} data-k="${k}" value="${v}" aria-label="${esc(label)}">`;
+const textIn = (k, v, label) => `<input type="text" data-k="${k}" value="${esc(v)}" aria-label="${esc(label)}">`;
+const field = (k, v, label, hint = '', a = '') => `<label>${label}<input type="number" ${limits(a)} data-k="${k}" value="${v}">${hint ? `<small>${hint}</small>` : ''}</label>`;
+
+// Inputs carry data-k="path.in.state". A bad number is marked and the last good result stays.
+function bind(state, render) {
+  document.addEventListener('input', e => {
+    const el = e.target, k = el.dataset.k;
+    if (!k) return;
+    const path = k.split('.'), last = path.pop(), at = path.reduce((o, p) => o[p], state);
+    if (el.type === 'number') {
+      const bad = el.value.trim() === '' || !el.checkValidity();
+      el.toggleAttribute('aria-invalid', bad); if (bad) el.setAttribute('aria-invalid', 'true');
+      el.title = bad ? el.validationMessage || 'Enter a number' : '';
+      if (bad) return;
+      at[last] = +el.value;
+    } else at[last] = el.value;
+    render();
+  });
+}
+
+// Charts
+const niceMax = v => { const p = 10 ** Math.floor(Math.log10(v || 1)); return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= v * .9999); };
+const short = v => { const a = Math.abs(v), t = a >= 1e6 ? +(a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? +(a / 1e3).toFixed(1) + 'K' : +a.toFixed(1); return v < 0 ? `($${t})` : '$' + t; };
+const svg = (h, label, body) => `<svg viewBox="0 0 860 ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+
+// steps: [{name, value, total}]. A total bar is drawn from the axis, the others float.
+function waterfall(host, steps, {upIsBad = false, label}) {
+  let run = 0;
+  const b = steps.map(s => { const from = s.total ? 0 : run; run = s.total ? s.value : run + s.value; return {...s, lo: Math.min(from, run), hi: Math.max(from, run)}; });
+  const moving = b.filter(s => !s.total), hi = Math.max(0, ...b.map(s => s.hi)), low = Math.min(...moving.map(s => s.lo), ...b.filter(s => s.total).map(s => s.value));
+  const cut = low > 0 && hi - low < hi * .4, base = cut ? low - (hi - low) * .35 : Math.min(0, low), H = 250, w = 860 / b.length;
+  const y = v => 26 + (hi - v) / ((hi - base) || 1) * (H - 26);
+  host.innerHTML = svg(H + 46, label, b.map((s, i) => {
+    const top = y(s.hi), bot = y(Math.max(s.total && cut ? base : s.lo, base)), x = i * w + w * .16, up = s.value >= 0;
+    const fill = s.total ? 'var(--soft)' : up !== upIsBad ? 'var(--up)' : 'var(--down)';
+    const words = s.name.split(' '), mid = Math.ceil(words.length / 2), lines = s.name.length > 13 && words.length > 1 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [s.name];
+    return `<rect x="${x}" y="${top}" width="${w * .68}" height="${Math.max(bot - top, 2)}" rx="3" fill="${fill}" data-tip="${esc(s.name + ': ' + acct(s.value))}"/>`
+      + `<text class="v" x="${i * w + w / 2}" y="${top - 8}" text-anchor="middle">${short(s.value)}</text>`
+      + lines.map((t, n) => `<text x="${i * w + w / 2}" y="${H + 18 + n * 16}" text-anchor="middle">${esc(t)}</text>`).join('');
+  }).join('') + `<line x1="0" x2="860" y1="${cut ? H : y(0)}" y2="${cut ? H : y(0)}" stroke="var(--line)"/>`)
+    + (cut ? `<p class="soft" style="font-size:14px;margin:8px 0 0">The axis starts at ${money(base)}, not zero, so the changes are easy to see.</p>` : '');
+}
+
+// Grouped columns, above and below zero.
+function columns(host, {labels, series, fmt = short, label, colorOf, target}) {
+  const all = series.flatMap(s => s.values), hi = niceMax(Math.max(0, target || 0, ...all)), neg = Math.min(0, ...all), lo = neg ? -niceMax(-neg) : 0, top = Math.max(...all) > 0 || !neg ? hi : 0;
+  const H = 240, L = 62, y = v => 14 + (top - v) / ((top - lo) || 1) * (H - 14), g = (860 - L) / labels.length, w = Math.min(g * .72 / series.length, 40);
+  const ticks = [...new Set([top, top / 2, 0, lo])];
+  host.innerHTML = svg(H + 30, label, ticks.map(t => `<line x1="${L}" x2="860" y1="${y(t)}" y2="${y(t)}" stroke="${t ? 'var(--line)' : 'var(--soft)'}"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join('')
+    + labels.map((n, i) => series.map((s, j) => { const v = s.values[i], x = L + i * g + (g - w * series.length) / 2 + j * w;
+      return `<rect x="${x + 1}" y="${Math.min(y(v), y(0))}" width="${w - 2}" height="${Math.max(Math.abs(y(v) - y(0)), 1)}" rx="3" fill="${colorOf ? colorOf(v, i) : s.color}" data-tip="${esc(`${n}, ${s.name}: ${fmt(v)}`)}"/>`; }).join('')
+      + `<text x="${L + i * g + g / 2}" y="${H + 20}" text-anchor="middle">${esc(n)}</text>`).join('')
+    + (target ? `<line x1="${L}" x2="860" y1="${y(target)}" y2="${y(target)}" stroke="var(--ink)" stroke-dasharray="5 4"/>` : ''));
+}
+const key = items => `<p class="key">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</p>`;
+
+const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
+document.addEventListener('pointermove', e => { const t = e.target.closest?.('[data-tip]'); tip.hidden = !t; if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY + 16 + 'px'; } });
+
+// CSV in and out
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, ''); const sep = text.split('\n')[0].includes('\t') ? '\t' : ',', rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += c; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && !cell) q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function toNumber(s) { const t = s.trim().replace(/[$,\s]/g, ''), m = t.match(/^\((\d*\.?\d+)\)$/); return m ? -m[1] : /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? +t : NaN; }
+// cols: {'Budget units': 'number', Product: 'text'}. Throws a readable message.
+function readRows(text, cols, blankOk = []) {
+  const [head, ...body] = parseCSV(text); if (!head || !body.length) throw Error('Add a header row and at least one row of data.');
+  const names = head.map(h => h.trim().toLowerCase()), missing = Object.keys(cols).filter(c => !names.includes(c.toLowerCase()));
+  if (missing.length) throw Error('Missing column: ' + missing.join(', ')); if (body.length > 5000) throw Error('That is more than 5,000 rows. Please use a smaller file.');
+  const errs = [], out = body.map((r, n) => Object.fromEntries(Object.entries(cols).map(([c, type]) => { const raw = (r[names.indexOf(c.toLowerCase())] || '').trim();
+    if (!raw && !blankOk.includes(c)) errs.push(`Row ${n + 2}: ${c} is empty`);
+    const v = type === 'number' ? toNumber(raw) : raw; if (raw && type === 'number' && isNaN(v)) errs.push(`Row ${n + 2}: ${c} "${raw}" isn't a number`); return [c, v]; })));
+  if (errs.length) throw Error(errs.slice(0, 5).join('\n') + (errs.length > 5 ? `\nand ${errs.length - 5} more` : '')); return out;
+}
+function toCSV(rows) { return '\uFEFF' + rows.map(r => r.map(c => { c = String(c); if (/^[=+\-@\t\r]/.test(c) && isNaN(c)) c = "'" + c; return /[",\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; }).join(',')).join('\r\n'); }
+function save(name, rows) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCSV(rows)], {type: 'text/csv'})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function csvPanel(host, cols, load, sample) {
+  host.innerHTML = `<div class="row"><label class="file">Upload a CSV<input class="vh" type="file" accept=".csv,text/csv"></label><button type="button" data-a="sample">Reload sample data</button></div>
+    <details style="margin-top:14px"><summary>Paste rows from a spreadsheet</summary><p class="soft" style="margin-top:8px">Include a header row with: ${Object.keys(cols).join(', ')}.</p><textarea class="csv" rows="6" aria-label="Paste rows"></textarea><button type="button" data-a="paste">Use these rows</button></details><p class="err" role="alert"></p>`;
+  const err = host.querySelector('.err'), use = t => { try { load(t); err.textContent = ''; } catch (e) { err.textContent = e.message; } };
+  host.querySelector('[type=file]').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2e6) err.textContent = 'That file is over 2 MB.'; else use(await f.text()); e.target.value = ''; };
+  host.querySelector('[data-a=paste]').onclick = () => use(host.querySelector('textarea').value);
+  host.querySelector('[data-a=sample]').onclick = () => { err.textContent = ''; sample(); };
+}
+async function copyText(btn, text) { const was = btn.textContent; try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Copy blocked. Select the text instead.'; } setTimeout(() => btn.textContent = was, 1800); }
+
+// The forecast. Months are counted as year * 12 + month, so December rolls into January by itself.
+const H = 12;
+const mName = k => MONTHS[((k % 12) + 12) % 12] + ' ' + Math.floor(k / 12);
+const avg = a => sum(a) / a.length;
+
+// Three ways to forecast visits. Each only sees the history it is given.
+const METHODS = {
+  grow: {name: 'Same month last year, plus recent growth', run: (y, n) => {
+    const L = y.length, g = sum(y.slice(L - 3)) / sum(y.slice(L - 15, L - 12));
+    return Array.from({length: n}, (_, i) => y[L - 12 + i % 12] * g);
+  }},
+  flat: {name: 'Average of the last 3 months', run: (y, n) => Array(n).fill(avg(y.slice(-3)))},
+  trend: {name: 'Long-run trend, plus season', run: (y, n) => {
+    const L = y.length; let ix = Array(12).fill(1), a = 0, b = 0;
+    for (let pass = 0; pass < 20; pass++) {
+      const d = y.map((v, i) => v / ix[i % 12]), mx = (L - 1) / 2, my = avg(d);
+      b = sum(d.map((v, i) => (i - mx) * (v - my))) / sum(d.map((v, i) => (i - mx) ** 2)); a = my - b * mx;
+      const raw = ix.map((_, m) => avg(y.map((v, i) => [i, v / (a + b * i)]).filter(p => p[0] % 12 === m).map(p => p[1]))), mean = avg(raw);
+      ix = raw.map(v => v / mean);
+    }
+    return Array.from({length: n}, (_, i) => Math.max(0, (a + b * (L + i)) * ix[(L + i) % 12]));
+  }}
+};
+// Go back to each past month, forecast up to 6 months ahead with only what was known then, and compare.
+const TEST_FROM = 24, TEST_AHEAD = 6;
+function backtest(y) {
+  const out = {};
+  for (const k in METHODS) {
+    const pairs = [];
+    for (let o = TEST_FROM; o < y.length; o++) {
+      const n = Math.min(TEST_AHEAD, y.length - o), f = METHODS[k].run(y.slice(0, o), n);
+      for (let i = 0; i < n; i++) pairs.push({f: f[i], a: y[o + i]});
+    }
+    const act = sum(pairs, p => p.a);
+    out[k] = {pairs, miss: sum(pairs, p => Math.abs(p.f - p.a)) / act, lean: sum(pairs, p => p.f - p.a) / act};
+  }
+  return out;
+}
+const bestMethod = t => Object.keys(t).reduce((a, b) => t[b].miss < t[a].miss ? b : a);
+function quantile(a, q) { const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * q, l = Math.floor(i); return s[l] + (s[Math.ceil(i)] - s[l]) * (i - l); }
+
+// What the recent months say about each driver.
+function startPoint(rows, otMult) {
+  const l3 = rows.slice(-3), l12 = rows.slice(-12), busy = l12.filter(r => r.ot > 0), hr = busy.length ? busy : l12;
+  return {
+    rate: sum(l3, r => r.rev) / sum(l3, r => r.visits), cap: avg(l3.map(r => r.reg)),
+    perVisit: sum(hr, r => r.reg + r.ot) / sum(hr, r => r.visits),
+    wage: sum(l3, r => r.staff) / sum(l3, r => r.reg + r.ot * otMult),
+    sup: sum(l3, r => r.sup) / sum(l3, r => r.visits), fixed: avg(l3.map(r => r.fixed))
+  };
+}
+// One month, from visits wanted to margin.
+function month(d) {
+  const ready = Math.max(0, d.cap - d.learning), needed = d.demand * d.perVisit;
+  const ot = Math.min(Math.max(needed - ready, 0), d.cap * d.otMax);
+  const visits = d.perVisit > 0 ? Math.min(d.demand, (ready + ot) / d.perVisit) : d.demand;
+  const rev = visits * d.rate, staff = d.cap * d.wage + ot * d.wage * d.otMult, sup = visits * d.sup;
+  return {ready, needed, ot, visits, away: d.demand - visits, rev, staff, sup, fixed: d.fixed, cost: staff + sup + d.fixed, margin: rev - staff - sup - d.fixed};
+}
+// a: the assumptions. Dates in a are absolute months, so an older forecast uses them on the right dates.
+function forecast(rows, a, method, demandTimes = 1) {
+  const first = rows[rows.length - 1].k + 1, s = startPoint(rows, a.otMult), base = METHODS[method].run(rows.map(r => r.visits), H);
+  let cap = s.cap;
+  const hired = k => a.hires[k] || 0;
+  const drivers = base.map((v, i) => {
+    const k = first + i; cap = cap * (1 - a.leave / 100) + hired(k) * a.hours;
+    let learn = 0; for (let j = 0; j < Math.min(a.learn, i + 1); j++) learn += hired(k - j) * a.hours * .5;
+    return {k, base: v, demand: v * (1 + a.demand / 100) * demandTimes, cap, learning: Math.min(learn, cap), perVisit: s.perVisit * (1 + a.perVisit / 100),
+      rate: s.rate * (k >= a.priceFrom ? 1 + a.price / 100 : 1), wage: s.wage * (k >= a.raiseFrom ? 1 + a.raise / 100 : 1),
+      sup: s.sup * (1 + a.supUp / 100) ** ((i + 1) / 12), fixed: Math.max(0, s.fixed + (k >= a.fixedFrom ? a.fixed : 0)), otMax: a.otMax / 100, otMult: a.otMult};
+  });
+  return pack(drivers, s);
+}
+function pack(drivers, start) {
+  const months = drivers.map(d => ({...d, ...month(d)})), t = {};
+  for (const f of ['demand', 'visits', 'away', 'rev', 'staff', 'sup', 'fixed', 'cost', 'margin', 'ot', 'needed', 'cap']) t[f] = sum(months, m => m[f]);
+  return {drivers, months, t, start};
+}
+// The budget, written as the same drivers. Budgeted hours are treated as regular hours.
+function budgetAsDrivers(budget, like) {
+  return pack(like.map(d => { const b = budget[d.k]; return {...d, demand: b.visits, cap: b.hours, learning: 0, perVisit: b.hours / b.visits, rate: b.rev / b.visits, wage: b.staff / b.hours, sup: b.sup / b.visits, fixed: b.fixed}; }));
+}
+// Change one driver at a time, in this order. The steps always add up to the whole change.
+const STEPS = [['Demand', ['demand']], ['Staffing', ['cap', 'learning']], ['Hours per visit', ['perVisit']], ['Overtime rules', ['otMax', 'otMult']], ['Revenue per visit', ['rate']], ['Pay rate', ['wage']], ['Supplies', ['sup']], ['Fixed costs', ['fixed']]];
+function bridge(from, to) {
+  const months = to.filter(d => from.some(x => x.k === d.k)), now = months.map(d => ({...from.find(x => x.k === d.k)})), total = () => sum(now, d => month(d).margin);
+  const start = total(); let was = start;
+  const steps = STEPS.map(([name, keys]) => { now.forEach((d, i) => keys.forEach(k => d[k] = months[i][k])); const t = total(), v = t - was; was = t; return {name, value: v}; });
+  return {start, end: was, steps, months: months.length, first: months[0]?.k, last: months[months.length - 1]?.k};
+}
+// A small Excel writer, so the download has real formulas and the page needs no library.
+// A cell is text, a number, or {f: formula, v: value, s: style}. Styles: 1 bold, 2 dollars, 3 whole number, 4 dollars and cents, 5 input, 6 percent, 7 bold dollars, 8 two decimals.
+const colName = i => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+function crc32(b) { let c = ~0; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; }
+function zip(files) {
+  const enc = new TextEncoder(), out = [], dir = []; let at = 0;
+  const bytes = (...p) => { const b = new Uint8Array(sum(p, x => x[1])), v = new DataView(b.buffer); let o = 0; for (const [n, s] of p) { s === 2 ? v.setUint16(o, n, true) : v.setUint32(o, n, true); o += s; } return b; };
+  for (const [name, text] of files) {
+    const n = enc.encode(name), d = enc.encode(text), c = crc32(d), common = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    out.push(bytes([0x04034b50, 4], ...common), n, d);
+    dir.push(bytes([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), n); at += 30 + n.length + d.length;
+  }
+  const size = sum(dir, x => x.length); return new Blob([...out, ...dir, bytes([0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [size, 4], [at, 4], [0, 2])], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function workbook(sheets) {
+  const x = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/';
+  const cell = (c, r, i) => { if (c === '' || c == null) return ''; const o = typeof c === 'object' ? c : {v: c}, at = `r="${colName(i)}${r}"${o.s ? ` s="${o.s}"` : ''}`;
+    return typeof o.v === 'number' ? `<c ${at}>${o.f ? `<f>${x(o.f)}</f>` : ''}<v>${o.v}</v></c>` : `<c ${at} t="inlineStr"><is><t xml:space="preserve">${x(o.v)}</t></is></c>`; };
+  const page = s => `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0" showGridLines="0">${s.freeze ? `<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>` : ''}</sheetView></sheetViews><cols>${s.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r, n) => `<row r="${n + 1}">${r.map((c, i) => cell(c, n + 1, i)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const fonts = '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF1F4FB5"/><name val="Calibri"/></font></fonts>';
+  const xf = [[0, 0], [0, 1], [164, 0], [3, 0], [165, 0], [0, 2], [166, 0], [164, 1], [2, 0]];
+  const styles = `${X}<styleSheet xmlns="${M}"><numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0;(&quot;$&quot;#,##0)"/><numFmt numFmtId="165" formatCode="&quot;$&quot;#,##0.00;(&quot;$&quot;#,##0.00)"/><numFmt numFmtId="166" formatCode="0.0%"/></numFmts>${fonts}<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${xf.length}">${xf.map(([n, f]) => `<xf numFmtId="${n}" fontId="${f}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zip([
+    ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId99" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', styles], ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, page(s)])]);
+}
+const SAMPLE = `Month,Visits,Revenue,Regular hours,Overtime hours,Staff cost,Supplies,Fixed costs,Budget visits,Budget revenue,Budget hours,Budget staff cost,Budget supplies,Budget fixed costs
+2023-12,3526,463175,5696,0,236384,35945,147747,,,,,,
+2024-01,3905,512425,5730,74,242402,40691,149009,,,,,,
+2024-02,3697,485624,5710,0,236965,38632,149317,,,,,,
+2024-03,3890,513954,5747,54,241862,40630,148351,,,,,,
+2024-04,3935,519257,5783,64,251786,41265,148247,,,,,,
+2024-05,3920,517507,5835,54,253370,40545,149946,,,,,,
+2024-06,3742,498198,5820,0,249259,39927,151777,,,,,,
+2024-07,3558,471846,5885,0,252043,37652,150170,,,,,,
+2024-08,3546,471645,5927,0,253842,37530,151115,,,,,,
+2024-09,3923,521809,5956,0,255084,41459,152234,,,,,,
+2024-10,4022,537608,5930,114,261294,42872,153111,,,,,,
+2024-11,3865,521748,5998,0,256882,41619,151385,,,,,,
+2024-12,3835,519031,6107,0,261551,41626,153206,,,,,,
+2025-01,4191,565116,6060,201,272450,44071,153361,,,,,,
+2025-02,3945,531395,6083,0,260523,43542,154311,,,,,,
+2025-03,4211,572186,6115,197,274549,45994,154640,,,,,,
+2025-04,4021,545926,6176,0,272970,43246,154924,,,,,,
+2025-05,4052,550502,6185,0,273368,43337,154255,,,,,,
+2025-06,4080,557568,6255,0,276462,45113,153440,,,,,,
+2025-07,3744,513525,6230,0,275357,41188,154529,,,,,,
+2025-08,3828,527225,6236,0,275622,42404,155431,,,,,,
+2025-09,4048,553307,6202,0,274119,44198,156363,,,,,,
+2025-10,4302,592245,6336,112,287467,46732,153377,,,,,,
+2025-11,4000,549519,6340,0,280218,43832,156107,,,,,,
+2025-12,4001,550893,6385,0,282207,43018,156932,,,,,,
+2026-01,4413,608802,6439,175,296196,49951,158272,,,,,,
+2026-02,4107,567623,6378,0,281898,45941,157608,,,,,,
+2026-03,4286,595592,6433,1,284395,48614,158672,,,,,,
+2026-04,4331,598166,6500,53,300110,49438,159125,,,,,,
+2026-05,4172,582406,6517,0,297259,47314,157244,,,,,,
+2026-06,3975,555509,6567,0,299540,45456,158628,,,,,,
+2026-07,3931,550866,6643,0,303006,43621,157922,,,,,,
+2026-08,3880,548013,6598,0,300954,44483,159620,,,,,,
+2026-09,4250,598824,6573,0,299813,49331,159324,,,,,,
+2026-10,4601,650555,6628,292,322300,50717,160246,,,,,,
+2026-11,4361,614122,6696,0,305424,50764,161247,,,,,,
+2026-12,,,,,,,,4328,618904,6449,294157,50205,163000
+2027-01,,,,,,,,4658,666094,6940,316553,54033,163000
+2027-02,,,,,,,,4321,617903,6438,293656,50124,163000
+2027-03,,,,,,,,4698,671814,7000,319290,54497,163000
+2027-04,,,,,,,,4584,655512,6830,321505,53174,163000
+2027-05,,,,,,,,4558,651794,6791,319669,52873,163000
+2027-06,,,,,,,,4396,628628,6550,308325,50994,163000
+2027-07,,,,,,,,4188,598884,6240,293732,48581,163000
+2027-08,,,,,,,,4251,607893,6334,298157,49312,163000
+2027-09,,,,,,,,4590,656370,6839,321929,53244,163000
+2027-10,,,,,,,,4886,698698,7280,342688,56678,163000
+2027-11,,,,,,,,4675,668525,6966,327907,54230,163000`;
+const NEED = ['Visits', 'Revenue', 'Regular hours', 'Overtime hours', 'Staff cost', 'Supplies', 'Fixed costs'], BUD = ['Budget visits', 'Budget revenue', 'Budget hours', 'Budget staff cost', 'Budget supplies', 'Budget fixed costs'];
+const COLS = {Month: 'text', ...Object.fromEntries([...NEED, ...BUD].map(c => [c, 'number']))}, MIN_MONTHS = 30;
+const state = {show: 'margin', compare: 'budget', method: 'auto'};
+const whole = n => Math.round(n).toLocaleString('en-US'), signed = n => Math.abs(n) < .5 ? '$0' : acct(n);
+function readMonth(t) {
+  let m = t.match(/^(\d{4})-(\d{1,2})(-\d{1,2})?$/), y, mo;
+  if (m) [y, mo] = [+m[1], +m[2]]; else if (m = t.match(/^(\d{1,2})\/(\d{1,2}\/)?(\d{4}|\d{2})$/)) [y, mo] = [+m[3], +m[1]];
+  else if (m = t.match(/^([a-z]{3})[a-z]*[\s-]+(\d{4}|\d{2})$/i)) [y, mo] = [+m[2], MONTHS.findIndex(x => x.toLowerCase() === m[1].toLowerCase()) + 1];
+  if (!(mo >= 1 && mo <= 12)) return NaN; return (y < 100 ? 2000 + y : y) * 12 + mo - 1;
+}
+function readFile(text) {
+  const head = (parseCSV(text)[0] || []).map(h => h.trim().toLowerCase()), hasBudget = BUD.some(b => head.includes(b.toLowerCase()));
+  const cols = {...COLS}; if (!hasBudget) BUD.forEach(b => delete cols[b]);
+  const raw = readRows(text, cols, [...NEED, ...BUD]), rows = [], budget = {}, errs = [], seen = new Set();
+  raw.forEach((r, n) => {
+    const k = readMonth(r.Month), at = `Row ${n + 2}`; if (isNaN(k)) return errs.push(`${at}: couldn't read the month "${r.Month}". Try 2026-11.`);
+    if (seen.has(k)) return errs.push(`${at}: ${mName(k)} is here twice`); seen.add(k);
+    const got = c => typeof r[c] === 'number' && !isNaN(r[c]), full = (set, what) => { const n = set.filter(got).length; if (n && n < set.length) errs.push(`${at}: ${what} for ${mName(k)} is missing ${set.filter(c => !got(c)).join(', ')}`); return n === set.length; };
+    for (const c of [...NEED, ...BUD]) if (got(c) && (r[c] < 0 || r[c] === 0 && /visits|regular|Budget hours/i.test(c))) errs.push(`${at}: ${c} has to be more than zero`);
+    if (full(NEED, 'the actual')) rows.push({k, visits: r[NEED[0]], rev: r[NEED[1]], reg: r[NEED[2]], ot: r[NEED[3]], staff: r[NEED[4]], sup: r[NEED[5]], fixed: r[NEED[6]]});
+    if (hasBudget && full(BUD, 'the budget')) budget[k] = {visits: r[BUD[0]], rev: r[BUD[1]], hours: r[BUD[2]], staff: r[BUD[3]], sup: r[BUD[4]], fixed: r[BUD[5]]};
+  });
+  rows.sort((a, b) => a.k - b.k);
+  rows.forEach((r, i) => { if (i && r.k !== rows[i - 1].k + 1) errs.push(`There's a gap between ${mName(rows[i - 1].k)} and ${mName(r.k)}`); });
+  if (!errs.length && rows.length < MIN_MONTHS) errs.push(`This needs at least ${MIN_MONTHS} months of actuals, so it can test itself. The file has ${rows.length}.`);
+  if (errs.length) throw Error(errs.slice(0, 5).join('\n') + (errs.length > 5 ? `\nand ${errs.length - 5} more` : ''));
+  return {rows, budget};
+}
+
+const L12 = rows => { const r = rows.slice(-12), t = k => sum(r, x => x[k]); return {visits: t('visits'), rev: t('rev'), staff: t('staff'), sup: t('sup'), fixed: t('fixed'), reg: t('reg'), ot: t('ot'), margin: t('rev') - t('staff') - t('sup') - t('fixed')}; };
+function use(data, sample) {
+  Object.assign(state, data); const f = state.first = data.rows[data.rows.length - 1].k + 1, hires = Object.fromEntries(Array.from({length: H}, (_, i) => [f + i, 0]));
+  if (sample) for (const i of [2, 5, 8]) hires[f + i] = 1;
+  state.a = {demand: 0, price: sample ? 2 : 0, priceFrom: f + 1, raise: sample ? 3 : 0, raiseFrom: f + 4, leave: sample ? 1.2 : 0, hours: 150, learn: 2, perVisit: 0, otMax: 8, otMult: 1.5, supUp: sample ? 3 : 0, fixed: 0, fixedFrom: f, hires};
+  state.was = structuredClone(state.a); state.hasBudget = Array.from({length: H}, (_, i) => data.budget[f + i]).every(Boolean);
+  state.compare = state.hasBudget ? 'budget' : 'last'; state.method = 'auto'; state.edited = false; state.tests = backtest(data.rows.map(r => r.visits)); state.mtest = {}; drawInputs(); render();
+}
+// Each scenario is a set of changes to the plan. Nothing here is a stored answer.
+const SCENARIOS = [
+  ['The plan', 'Your assumptions, as they stand', a => a],
+  ['Lose a referral source', '12% fewer visits all year', a => { a.demand = -12; }],
+  ['Busy year', '8% more visits, same hiring', a => { a.demand = 8; }],
+  ['Payers cut rates', '4% less revenue per visit, no increase', a => { a.price = -4; }],
+  ['Hiring freeze', 'Nobody who leaves is replaced', a => { for (const k in a.hires) a.hires[k] = 0; }],
+  ['Better scheduling', '5% fewer staff hours per visit', a => { a.perVisit = -5; }]];
+const scenario = i => { const a = structuredClone(state.was); SCENARIOS[i][2](a); return a; };
+const PULLS = [['demand', 'Demand', -25, 25], ['price', 'Revenue per visit', -10, 10], ['perVisit', 'Hours per visit', -15, 15], ['otMax', 'Overtime limit', 0, 25]];
+function drawInputs() {
+  const a = state.a, when = (k, label) => `<label>${label}<select data-k="a.${k}">${Array.from({length: H}, (_, i) => `<option value="${state.first + i}"${state.first + i == a[k] ? ' selected' : ''}>${mName(state.first + i)}</option>`).join('')}</select></label>`;
+  $('#inputs').innerHTML = `<h3>Demand and rates</h3><div class="fields">${field('a.demand', a.demand, 'Demand above or below forecast', '%', 'min="-90" max="200"') + field('a.price', a.price, 'Change in revenue per visit', '%', 'min="-90" max="200"') + when('priceFrom', 'New rate starts')}</div>
+    <h3>Staffing and pay</h3><div class="fields">${field('a.raise', a.raise, 'Pay raise', '%', 'min="-50" max="100"') + when('raiseFrom', 'Raise starts') + field('a.leave', a.leave, 'Turnover', '% of the team each month', 'max="50"') + field('a.perVisit', a.perVisit, 'Change in hours per visit', '%', 'min="-80" max="200"') + field('a.otMax', a.otMax, 'Overtime limit', '% of regular hours', 'max="100"') + field('a.otMult', a.otMult, 'Overtime pay', 'times the regular rate', 'min="1" max="4"') + field('a.hours', a.hours, 'Paid hours per person', 'a month', 'min="1" max="300"') + field('a.learn', a.learn, 'Ramp-up for new hires', 'whole months at half speed', 'max="12" step="1"')}</div>
+    <h3>New hires starting each month</h3><div class="hires">${Object.keys(a.hires).map(k => `<label>${mName(+k)}<input type="number" min="0" max="10000" step="any" data-k="a.hires.${k}" value="${a.hires[k]}"></label>`).join('')}</div>
+    <h3>Supplies and fixed costs</h3><div class="fields">${field('a.supUp', a.supUp, 'Supplies inflation', '% a year', 'min="-50" max="200"') + field('a.fixed', a.fixed, 'Change in fixed costs', 'dollars a month', 'min="-100000000" max="100000000"') + when('fixedFrom', 'Fixed cost change starts')}</div>
+    <button type="button" class="link" id="reset" style="margin-top:18px">Back to the plan</button>`;
+  $('#reset').onclick = () => pick(0);
+  $('#pull').innerHTML = PULLS.map(([k, n, lo, hi]) => `<label>${n}<b id="p-${k}"></b><input type="range" min="${lo}" max="${hi}" step="1" data-r="${k}"></label>`).join('');
+  $('#compare').innerHTML = `${state.hasBudget ? '<option value="budget">Budget</option>' : ''}<option value="last">Last month's forecast</option><option value="mine">The plan, before your changes</option>`; $('#compare').value = state.compare;
+  $('#method').innerHTML = '<option value="auto">Whichever missed by the least</option>' + Object.entries(METHODS).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join(''); $('#method').value = state.method; $('[data-k=show]').value = state.show;
+}
+function pick(i) { state.a = scenario(i); state.compare = i ? 'mine' : state.hasBudget ? 'budget' : 'last'; drawInputs(); render(); }
+document.addEventListener('input', e => { const k = e.target.dataset.r; if (!k) return; state.a[k] = +e.target.value; const box = $(`[data-k="a.${k}"]`); box.value = state.a[k]; box.removeAttribute('aria-invalid'); render(); });
+// How the whole model did on past months, not just visits. It assumes no planned changes, because we can't know what was planned then.
+function marginTest(rows, how, a) {
+  const id = how + a.otMax + '|' + a.otMult; if (state.mtest[id]) return state.mtest[id];
+  const flat = {...a, demand: 0, price: 0, raise: 0, leave: 0, perVisit: 0, supUp: 0, fixed: 0, hires: {}}, p = [];
+  for (let o = TEST_FROM; o < rows.length; o++) forecast(rows.slice(0, o), flat, how).months.slice(0, TEST_AHEAD).forEach((m, i) => { const r = rows[o + i]; if (r) p.push(m.margin - (r.rev - r.staff - r.sup - r.fixed)); });
+  return state.mtest[id] = {miss: avg(p.map(Math.abs)), lean: avg(p), n: p.length};
+}
+// How far demand could fall, all year, before margin reaches zero.
+function cushion(w) { const m = x => forecast(w.rows, w.a, w.how, x).t.margin; if (m(1) <= 0) return null; if (m(0) > 0) return 1; let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const x = (lo + hi) / 2; m(x) > 0 ? hi = x : lo = x; } return 1 - hi; }
+// Everything the page shows comes from here.
+function work() {
+  for (const k of ['priceFrom', 'raiseFrom', 'fixedFrom']) state.a[k] = +state.a[k];
+  const {rows, a, tests} = state, best = bestMethod(tests), how = state.method === 'auto' ? best : state.method, ratios = tests[how].pairs.filter(p => p.f > 0).map(p => p.a / p.f);
+  const lo = Math.min(1, quantile(ratios, .1)), hi = Math.max(1, quantile(ratios, .9)), f = forecast(rows, a, how);
+  const other = state.compare === 'budget' ? budgetAsDrivers(state.budget, f.drivers) : state.compare === 'last' ? forecast(rows.slice(0, -1), a, how) : forecast(rows, state.was, how);
+  return {rows, a, tests, best, how, lo, hi, f, low: forecast(rows, a, how, lo), high: forecast(rows, a, how, hi), other, b: bridge(other.drivers, f.drivers), budget: state.hasBudget ? budgetAsDrivers(state.budget, f.drivers) : null, past: L12(rows), before: L12(rows.slice(0, -12)), mt: marginTest(rows, how, a)};
+}
+const NAMES = {budget: 'budget', last: "last month's forecast", mine: 'the plan'}, SHORT = {budget: 'Budget', last: 'Last forecast', mine: 'The plan'};
+const gapText = (v, what) => Math.abs(v) < .5 ? `in line with ${what}` : `${money(v)} ${v > 0 ? 'above' : 'below'} ${what}`;
+const chg = (n, o) => o ? n / o - 1 : 0, move = v => Math.abs(v) < .0005 ? 'flat' : `${v > 0 ? 'up' : 'down'} ${pct(v)}`, rate = (n, d) => d > 0 ? n / d : 0, share = (n, d) => n < 0 ? `(${pct(rate(n, d))})` : pct(rate(n, d));
+// Variances are shown as what they do to margin: positive is favorable, negative (in brackets) is unfavorable. So a cost that goes up shows as negative.
+const fu = (v, cost, show = signed) => { const m = cost ? -v : v; return Math.abs(m) < .5 ? 'No change' : `<span class="${m > 0 ? 'fav' : 'unf'}">${show(m)} ${m > 0 ? 'favorable' : 'unfavorable'}</span>`; };
+const wholeB = v => Math.round(v) < 0 ? `(${whole(-v)})` : whole(v), people = n => `${n} more ${n === 1 ? 'person' : 'people'}`;
+const span = (i) => MONTHS[(state.first + i) % 12] + ' to ' + mName(state.first + i + 2);
+function axis(vals, T, L, fmt, fromZero) {
+  const lo0 = fromZero ? 0 : Math.min(...vals), hi0 = Math.max(...vals), step = niceMax((hi0 - lo0 || Math.abs(hi0) || 1) / 4), lo = Math.floor(lo0 / step) * step, hi = (Math.floor(hi0 / step) + 1) * step, y = v => 12 + (hi - v) / (hi - lo) * (T - 12);
+  return {y, lo, hi, grid: Array.from({length: Math.round((hi - lo) / step) + 1}, (_, i) => lo + step * i).map(t => `<line x1="${L}" x2="860" y1="${y(t)}" y2="${y(t)}" stroke="${Math.abs(t) < step / 1e6 ? 'var(--soft)' : 'var(--line)'}"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join('')};
+}
+const trace = (v, x, y, o = 0) => v.map((n, i) => `${i ? 'L' : 'M'}${x(i + o).toFixed(1)} ${y(n).toFixed(1)}`).join('');
+function lineChart(w) {
+  const what = state.show, old = w.rows.slice(-12).map(r => what === 'margin' ? r.rev - r.staff - r.sup - r.fixed : r[what]), of = p => p.months.map(m => m[what]), mid = of(w.f), a = of(w.low), b = of(w.high), bud = w.budget && of(w.budget);
+  const T = 330, L = 66, x = i => L + 14 + i * (860 - L - 30) / 23, fmt = what === 'visits' ? whole : short, {y, grid} = axis([...old, ...mid, ...a, ...b, ...(bud || [])], T, L, fmt), band = mid.map((_, i) => [Math.min(a[i], mid[i], b[i]), Math.max(a[i], mid[i], b[i])]);
+  $('#line').innerHTML = svg(T + 42, `${{margin: 'Operating margin', rev: 'Revenue', visits: 'Visits delivered'}[what]} by month: 12 actual months, then 12 forecast months. The month by month table has the figures.`,
+    `<rect x="${(x(11) + x(12)) / 2}" y="0" width="${860 - (x(11) + x(12)) / 2}" height="${T}" fill="var(--t1)" opacity=".45"/>` + grid
+    + `<path d="${band.map((p, i) => `${i ? 'L' : 'M'}${x(i + 12)} ${y(p[1])}`).join('')}${[...band].reverse().map((p, i) => `L${x(23 - i)} ${y(p[0])}`).join('')}Z" fill="var(--c1)" opacity=".2"/>`
+    + (bud ? `<path d="${trace(bud, x, y, 12)}" fill="none" stroke="var(--down)" stroke-width="2.5" stroke-dasharray="3 5"/>` : '')
+    + `<path d="${trace(old, x, y)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="M${x(11)} ${y(old[11])}${trace(mid, x, y, 12).replace('M', 'L')}" fill="none" stroke="var(--c1)" stroke-width="3.5"/>`
+    + [...old, ...mid].map((v, i) => { const k = state.first - 12 + i, extra = i > 11 ? `, range ${fmt(band[i - 12][0])} to ${fmt(band[i - 12][1])}${bud ? ', budget ' + fmt(bud[i - 12]) : ''}` : ''; return `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${i > 11 ? 'var(--c1)' : 'var(--ink)'}"/><rect x="${x(i) - 16}" y="0" width="32" height="${T}" fill="transparent" data-tip="${esc(`${mName(k)}, ${i > 11 ? 'forecast' : 'actual'}: ${fmt(v)}${extra}`)}"/>` + (i % 2 ? '' : `<text x="${x(i)}" y="${T + 18}" text-anchor="middle">${MONTHS[k % 12]}</text>${i === 0 || k % 12 < 2 ? `<text x="${x(i)}" y="${T + 35}" text-anchor="middle">${Math.floor(k / 12)}</text>` : ''}`); }).join(''));
+  $('#linekey').innerHTML = key([['var(--ink)', 'Actual'], ['var(--c1)', 'Forecast'], ['color-mix(in srgb,var(--c1) 25%,transparent)', 'Low to high'], ...(bud ? [['var(--down)', 'Budget (dotted)']] : [])]);
+}
+// Hours each month: covered in regular time, covered by overtime, and not covered. The line is what the team can work.
+function capChart(w) {
+  const T = 280, L = 66, g = (860 - L) / 12, m = w.f.months, {y, grid} = axis([...m.map(x => x.needed), ...m.map(x => x.ready), 0], T, L, whole, true);
+  $('#cap').innerHTML = svg(T + 26, 'Staff hours needed each month, split into regular time, overtime and hours nobody can cover.', grid + m.map((d, i) => {
+    const X = L + i * g + 8, wd = g - 16, reg = Math.min(d.needed, d.ready), un = Math.max(0, d.needed - reg - d.ot), bit = (a, b, c) => b - a < .5 ? '' : `<rect x="${X}" y="${y(b)}" width="${wd}" height="${Math.max(y(a) - y(b) - 1.5, 1)}" fill="${c}"/>`;
+    return bit(0, reg, 'var(--mute)') + bit(reg, reg + d.ot, 'var(--c1)') + bit(reg + d.ot, d.needed, 'var(--c2)') + `<line x1="${X - 5}" x2="${X + wd + 5}" y1="${y(d.ready)}" y2="${y(d.ready)}" stroke="var(--ink)" stroke-width="2.5"/><rect x="${L + i * g}" y="0" width="${g}" height="${T}" fill="transparent" data-tip="${esc(`${mName(d.k)}: ${whole(d.needed)} hours needed, ${whole(d.ready)} available in regular time, ${whole(d.ot)} overtime, ${whole(un)} not covered`)}"/><text x="${L + i * g + g / 2}" y="${T + 19}" text-anchor="middle">${MONTHS[d.k % 12]}</text>`;
+  }).join(''));
+  $('#capkey').innerHTML = key([['var(--mute)', 'Covered in regular time'], ['var(--c1)', 'Covered by overtime'], ['var(--c2)', 'Not covered'], ['var(--ink)', 'Hours the team can work (line)']]);
+}
+// Three months ahead: what the method said, and what happened.
+function histChart(w) {
+  const p = []; for (let o = TEST_FROM; o + 2 < w.rows.length; o++) p.push({k: w.rows[o + 2].k, f: METHODS[w.how].run(w.rows.slice(0, o).map(r => r.visits), 3)[2], a: w.rows[o + 2].visits});
+  const T = 240, L = 66, x = i => L + 24 + i * (860 - L - 50) / Math.max(1, p.length - 1), {y, grid} = axis(p.flatMap(q => [q.f, q.a]), T, L, whole);
+  $('#hist').innerHTML = svg(T + 42, 'Visits forecast three months ahead, against what happened.', grid + `<path d="${trace(p.map(q => q.a), x, y)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="${trace(p.map(q => q.f), x, y)}" fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-dasharray="7 5"/>`
+    + p.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.a)}" r="4" fill="var(--ink)"/><circle cx="${x(i)}" cy="${y(q.f)}" r="4" fill="var(--c1)"/><rect x="${x(i) - 25}" y="0" width="50" height="${T}" fill="transparent" data-tip="${esc(`${mName(q.k)}: forecast ${whole(q.f)}, actual ${whole(q.a)}`)}"/><text x="${x(i)}" y="${T + 18}" text-anchor="middle">${MONTHS[q.k % 12]}</text>${i === 0 || q.k % 12 === 0 ? `<text x="${x(i)}" y="${T + 35}" text-anchor="middle">${Math.floor(q.k / 12)}</text>` : ''}`).join(''));
+  $('#histkey').innerHTML = key([['var(--ink)', 'What happened'], ['var(--c1)', 'Forecast, made 3 months earlier (dashed)']]);
+}
+const hireRuns = w => { const at = state.first + 1; return [0, 1, 2, 3, 4, 5, 6].map(n => ({n, t: forecast(w.rows, {...w.a, hires: {...w.a.hires, [at]: (w.a.hires[at] || 0) + n}}, w.how).t})); };
+// Questions the numbers raise but can't answer. Which ones show depends on what moved.
+const ASK = {
+  'Demand': [`Is the budget counting on a new site, contract or referral source? Is it signed, and when does it start?`, `What's behind the extra demand, and does it last past this quarter?`],
+  'Staffing': [`Which open roles are really going to be filled, and by when?`, `Are these new people already on the team, or still offers?`],
+  'Hours per visit': [`What changed in the schedule? Longer visits, more travel, or more paperwork?`, `What are we doing differently, and will it hold when it gets busy?`],
+  'Revenue per visit': [`Did the payer mix change, or did a rate change?`, `Is the new rate signed, and from what date?`],
+  'Pay rate': [`Is this raises, agency staff, or a more senior team?`, `Did we lose senior people and replace them with lower pay?`],
+  'Supplies': [`Is it price or usage?`, `Is this a real saving, or an invoice we haven't seen yet?`],
+  'Fixed costs': [`Which cost is new, and did anyone budget for it?`, `Is anything late or missing from the accruals?`],
+  'Overtime rules': [`Who approves overtime past the limit?`, `Can the team keep this up without people leaving?`]};
+function readout(w, x) {
+  const t = w.f.t, p = w.past, g = chg(t.margin, p.margin), top = x.moved.slice(0, 2), need = w.budget && chg(w.budget.t.demand, p.visits), grew = chg(p.visits, w.before.visits), short_ = w.f.months.filter(m => m.away >= .5), best = x.top;
+  const card = (c, h, b) => `<div class="${c}"><h3>${h}</h3>${b}</div>`, li = a => `<ul>${a.filter(Boolean).map(s => `<li>${s}</li>`).join('')}</ul>`;
+  $('#readout').innerHTML = card('a1', 'Where we land', li([
+      `Operating margin of ${acct(t.margin)} on ${money(t.rev)} of revenue. That's ${share(t.margin, t.rev)}, against ${share(p.margin, p.rev)} over the last 12 months.`,
+      `Revenue is ${move(chg(t.rev, p.rev))} on the last 12 months. Costs are ${move(chg(t.cost, p.rev - p.margin))}.`,
+      p.margin > 0 && t.margin > 0 ? `Margin dollars are ${move(g)}.` : '', w.budget ? `Against budget, we're ${Math.abs(t.margin - w.budget.t.margin) < .5 ? 'on target' : `${money(t.margin - w.budget.t.margin)} ${t.margin < w.budget.t.margin ? 'short' : 'ahead'}`}.` : '']))
+    + card('a2', 'What\'s behind it', li([...top.map(s => `${s.name} ${s.value > 0 ? 'adds' : 'takes'} ${money(s.value)}${s.value > 0 ? '' : ' away'} compared with ${NAMES[state.compare]}.`), top.length ? '' : `Nothing has moved compared with ${NAMES[state.compare]}.`,
+      need != null ? `The budget needs visits ${move(need)} on the last 12 months. ${need > grew + .01 ? `They grew ${pct(grew)} the year before, so that's a stretch.`.replace(/They grew [^,]*,/, m => grew >= 0 ? m : `They fell ${pct(grew)} the year before,`) : 'That\'s in line with, or below, what we\'ve just done.'}` : '',
+      rate(t.ot, t.cap) >= .005 ? `Overtime runs at ${pct(rate(t.ot, t.cap))} of regular hours, against ${pct(rate(p.ot, p.reg))} over the last 12 months.` : 'Overtime is close to nothing.']))
+    + card('a3', 'What I\'d do', li([
+      best.n ? `${best.n === 6 ? `Hire. Margin is still improving at 6 more people, and unfilled visits drop from ${whole(t.away)} to ${whole(best.t.away)}` : `Bring in ${people(best.n)} in ${mName(state.first + 1)}. Unfilled visits drop from ${whole(t.away)} to ${whole(best.t.away)}. ${best.t.margin - t.margin < Math.abs(t.margin) * .01 ? `It only adds ${money(best.t.margin - t.margin)}, so the case is covering patients, not profit` : `It's worth ${money(best.t.margin - t.margin)}`}`}.` : t.ot >= 1 ? `Hold hiring at the plan. Overtime is still cheaper than another salary.` : `Hold hiring. The team already has spare hours.`,
+      short_.length ? `Fix ${short_.length === 1 ? mName(short_[0].k) : `${mName(short_[0].k)}${short_.length > 2 ? ` and the ${short_.length - 1} other short months` : ` and ${mName(short_[1].k)}`}`} now. New hires need ${x.ramp} to get up to speed, so waiting until we're short is too late.` : '',
+      `Put most of the review time into ${x.sens[0].n.toLowerCase()}. A 5% move there is worth ${money(Math.max(Math.abs(x.sens[0].dn), Math.abs(x.sens[0].up)))}, more than any other driver.`]))
+    + card('a4', 'What I\'d ask before the review', li([...x.moved.slice(0, 3).map(s => `<b>${s.name}.</b> ${ASK[s.name][s.value > 0 ? 1 : 0]}`), x.moved.length ? '' : 'What do we know today that the history doesn\'t?']));
+}
+function render() {
+  const w = state.w = work(), t = w.f.t, b = w.b, p = w.past, gap = b.end - b.start, steps = b.steps.filter(s => Math.abs(s.value) >= .5), moved = [...steps].sort((x, y) => Math.abs(y.value) - Math.abs(x.value)), big = moved[0], B = w.budget && w.budget.t;
+  const flex = (k, x) => pack(w.f.drivers.map(d => ({...d, [k]: d[k] * x}))).t.margin - t.margin, sens = [['Demand', 'demand'], ['Revenue per visit', 'rate'], ['Hours per visit', 'perVisit'], ['Pay rate', 'wage'], ['Supplies per visit', 'sup'], ['Fixed costs', 'fixed']].map(([n, k]) => ({n, dn: flex(k, .95), up: flex(k, 1.05)})), size = s => Math.max(Math.abs(s.dn), Math.abs(s.up)); sens.sort((x, y) => size(y) - size(x));
+  const runs = hireRuns(w), top = runs.reduce((x, y) => y.t.margin > x.t.margin + .5 ? y : x), x = {moved, sens, top, ramp: w.a.learn ? plural(w.a.learn, 'month') : 'no time'};
+  $('#lead').textContent = `${t.margin < 0 ? `We're heading for a ${money(t.margin)} loss` : `We land at ${money(t.margin)}`}${B ? Math.abs(t.margin - B.margin) < .5 ? ', right on budget' : `, ${money(t.margin - B.margin)} ${t.margin < B.margin ? 'short of' : 'ahead of'} budget` : ''}.`;
+  $('#sub').textContent = `Operating margin for ${mName(state.first)} to ${mName(state.first + 11)}. ` + (t.away >= 1 ? `The team can't cover every visit: about ${whole(t.away)} go unfilled.` : 'The team can cover every visit in the forecast.');
+  $('#live').textContent = `Margin ${acct(t.margin)}`;
+  const kpi = (c, n, v, s) => `<div class="kpi ${c}"><span>${n}</span><b>${v}</b><small>${s}</small></div>`, was = v => `${v} in the last 12 months`;
+  $('#kpis').innerHTML = kpi('a1', 'Revenue', money(t.rev), `${move(chg(t.rev, p.rev)).replace(/^./, c => c.toUpperCase())} on the last 12 months`) + kpi('a3', 'Operating margin', share(t.margin, t.rev), was(share(p.margin, p.rev))) + kpi('a4', 'Overtime', pct(rate(t.ot, t.cap)), `of regular hours. ${was(pct(rate(p.ot, p.reg)))}`)
+    + kpi('a2', 'Staff cost', pct(rate(t.staff, t.rev)), `of revenue. ${was(pct(rate(p.staff, p.rev)))}`) + kpi('a1', 'Cost per visit', acct(rate(t.cost, t.visits), 2), was(acct(rate(p.rev - p.margin, p.visits), 2))) + kpi('a4', 'Unfilled visits', whole(t.away), t.away >= 1 ? `about ${money(sum(w.f.months, m => m.away * m.rate))} of revenue we can't earn` : 'every visit is covered');
+  const same = i => JSON.stringify(scenario(i)) === JSON.stringify(state.a), base = forecast(w.rows, state.was, w.how).t;
+  $('#scen').innerHTML = SCENARIOS.map(([n, d], i) => { const r = i ? forecast(w.rows, scenario(i), w.how).t : base; return `<button type="button" data-s="${i}" aria-pressed="${same(i)}"><span>${n}</span><b>${acct(r.margin)}</b><small>${d}${i ? `. ${Math.abs(r.margin - base.margin) < .5 ? 'No change' : `${money(r.margin - base.margin)} ${r.margin > base.margin ? 'better' : 'worse'} than the plan`}` : ''}</small></button>`; }).join('');
+  for (const [k] of PULLS) { const el = $(`[data-r=${k}]`); if (document.activeElement !== el) el.value = w.a[k]; $('#p-' + k).textContent = k === 'otMax' ? w.a[k] + '%' : w.a[k] > 0 ? `+${w.a[k]}%` : w.a[k] < 0 ? `(${-w.a[k]}%)` : '0%'; }
+  const hi = w.f.months.reduce((a, m) => m.margin > a.margin ? m : a), lo = w.f.months.reduce((a, m) => m.margin < a.margin ? m : a);
+  $('#charttext').textContent = `The strongest month ahead is ${mName(hi.k)} at ${acct(hi.margin)}. The weakest is ${mName(lo.k)} at ${acct(lo.margin)}, because fixed costs and regular pay don't shrink when visits do.`;
+  lineChart(w); readout(w, x);
+  const dl = r => `<dl>${r.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join('')}</dl>`, otPay = sum(w.f.months, m => m.ot * m.wage * m.otMult), avgCap = rate(t.cap, 12);
+  $('#tree').innerHTML = `<div class="a1"><h3>Demand and delivery</h3><b>${whole(t.visits)} visits</b>${dl([['Demand', whole(t.demand)], ['Unfilled', whole(t.away)], ['Hours per visit', w.f.drivers[0].perVisit.toFixed(2)], ['Hours needed', whole(t.needed)]])}</div>
+    <div class="a3"><h3>Revenue</h3><b>${money(t.rev)}</b>${dl([['Visits delivered', whole(t.visits)], ['Revenue per visit', acct(rate(t.rev, t.visits), 2)], ['Last 12 months', acct(rate(p.rev, p.visits), 2)]])}</div>
+    <div class="a2"><h3>Staff cost</h3><b>${money(t.staff)}</b>${dl([['Regular pay', acct(t.staff - otPay)], ['Overtime pay', acct(otPay)], ['Staff cost per visit', acct(rate(t.staff, t.visits), 2)], ['Team size, average', rate(avgCap, w.a.hours).toFixed(1)]])}</div>
+    <div class="a4"><h3>Other costs</h3><b>${money(t.sup + t.fixed)}</b>${dl([['Supplies', acct(t.sup)], ['Supplies per visit', acct(rate(t.sup, t.visits), 2)], ['Fixed costs', acct(t.fixed)]])}</div>`;
+  $('#treetext').innerHTML = `<b>${acct(t.rev)}</b> revenue, less <b>${acct(t.staff)}</b> staff, less <b>${acct(t.sup)}</b> supplies, less <b>${acct(t.fixed)}</b> fixed costs, leaves <b>${acct(t.margin)}</b>.`;
+  $('#movedtext').textContent = `Operating margin is ${gapText(gap, NAMES[state.compare])}.` + (state.compare === 'last' ? ` This is what one more month of actuals changed, for the ${b.months} months both forecasts cover (${mName(b.first)} to ${mName(b.last)}).` : '') + (big ? ` The biggest driver is ${big.name.toLowerCase()}, ${money(big.value)} ${big.value > 0 ? 'favorable' : 'unfavorable'}.` : state.compare === 'mine' ? ' Pick a scenario or change an assumption, and the steps will show up here.' : '');
+  waterfall($('#bridge'), [{name: SHORT[state.compare], value: b.start, total: true}, ...steps.map(s => ({name: s.name, value: Math.round(s.value)})), {name: 'This forecast', value: b.end, total: true}], {label: `Steps from ${NAMES[state.compare]} to this forecast. The biggest is ${big ? big.name : 'none'}.`});
+  const now = w.f.months.filter(m => m.k <= b.last), o = w.other.months.filter(m => m.k >= b.first), S = (m, f) => sum(m, f), ln = (n, f, cost, show = acct, diff = signed) => { const a = S(now, f), c = S(o, f); return [n, show(c), show(a), c ? move(chg(a, c)) : '', fu(a - c, cost, diff)]; };
+  $('#lines').innerHTML = table(['Line', `#${SHORT[state.compare]}`, '#This forecast', '#Change', '#Variance'], [ln('Visits delivered', m => m.visits, 0, whole, wholeB), ln('Revenue', m => m.rev), ln('Staff cost', m => m.staff, 1), ln('Supplies', m => m.sup, 1), ln('Contribution margin', m => m.rev - m.staff - m.sup), ln('Fixed costs', m => m.fixed, 1), ln('Operating margin', m => m.margin)], true);
+  $('#budget').hidden = !B; $('.bar a[href="#budget"]').hidden = !B;
+  if (B) {
+    const bh = sum(w.budget.drivers, d => d.cap), grew = chg(p.visits, w.before.visits), need = chg(B.demand, p.visits), pv = [rate(p.reg + p.ot, p.visits), rate(t.cap + t.ot, t.visits), rate(bh, B.visits)], two = v => acct(v, 2), row = (n, a, c, d, show) => [n, show(a), show(c), show(d), move(chg(d, a))];
+    $('#budgettext').textContent = `A forecast can miss a budget because the business slipped, or because the budget asked for too much. This puts both next to what really happened.`;
+    $('#budgetcheck').innerHTML = table(['Driver', '#Last 12 months', '#This forecast', '#Budget', '#Budget against last 12 months'], [row('Visits delivered', p.visits, t.visits, B.visits, whole), row('Revenue per visit', rate(p.rev, p.visits), rate(t.rev, t.visits), rate(B.rev, B.visits), two), row('Paid hours per visit', ...pv, v => v.toFixed(3)), row('Staff cost per paid hour', rate(p.staff, p.reg + p.ot), rate(t.staff, t.cap + t.ot), rate(B.staff, bh), two), row('Supplies per visit', rate(p.sup, p.visits), rate(t.sup, t.visits), rate(B.sup, B.visits), two), row('Fixed costs a month', p.fixed / 12, t.fixed / 12, B.fixed / 12, acct)]);
+    const flags = [need > grew + .01 && `visits ${move(need)}, when they were ${move(grew)} the year before`, chg(pv[2], pv[0]) < -.01 && `${pct(chg(pv[2], pv[0]))} fewer paid hours per visit than we've been running`, chg(rate(B.rev, B.visits), rate(p.rev, p.visits)) > .04 && `${pct(chg(rate(B.rev, B.visits), rate(p.rev, p.visits)))} more revenue per visit`, chg(B.fixed, p.fixed) < -.01 && `fixed costs ${move(chg(B.fixed, p.fixed))}`].filter(Boolean);
+    $('#budgetnote').textContent = flags.length ? `The budget asks for ${flags.length > 1 ? flags.slice(0, -1).join(', ') + ', and ' + flags[flags.length - 1] : flags[0]}. Before we explain the gap as a miss, I'd check who owns ${flags.length > 1 ? 'those numbers' : 'that number'} and what was supposed to make ${flags.length > 1 ? 'them' : 'it'} happen.` : 'Nothing in the budget looks out of line with the last 12 months. If we miss it, the reason is in how the year is running, not in the target.';
+  }
+  const past = L12(w.rows), pastOt = sum(w.rows.slice(-12), r => r.staff * rate(r.ot * w.a.otMult, r.reg + r.ot * w.a.otMult)), Q = [0, 3, 6, 9].map(i => w.f.months.slice(i, i + 3)), col = (f, a, c, show = acct, cost = 0, dif = signed) => [show(a), ...Q.map(q => show(sum(q, f))), show(sum(w.f.months, f)), ...(B ? [show(c), fu(sum(w.f.months, f) - c, cost, dif)] : [])], otp = m => m.ot * m.wage * m.otMult, pc = (f, a, c) => [share(a[0], a[1]), ...Q.map(q => share(sum(q, f), sum(q, m => m.rev))), share(sum(w.f.months, f), t.rev), ...(B ? [share(c[0], c[1]), ''] : [])], cm = m => m.rev - m.staff - m.sup;
+  $('#quarters').innerHTML = table(['', '#Last 12 months', ...[0, 3, 6, 9].map(i => '#' + span(i)), '#Next 12 months', ...(B ? ['#Budget', '#Variance'] : [])], [['Visits delivered', ...col(m => m.visits, past.visits, B?.visits, whole, 0, wholeB)], ['Revenue', ...col(m => m.rev, past.rev, B?.rev)], ['Staff cost', ...col(m => m.staff, past.staff, B?.staff, acct, 1)], ['of which overtime', ...[acct(pastOt), ...Q.map(q => acct(sum(q, otp))), acct(otPay), ...(B ? ['Not split out', ''] : [])]], ['Supplies', ...col(m => m.sup, past.sup, B?.sup, acct, 1)], ['Contribution margin', ...col(cm, past.rev - past.staff - past.sup, B && B.rev - B.staff - B.sup)], ['% of revenue', ...pc(cm, [past.rev - past.staff - past.sup, past.rev], B && [B.rev - B.staff - B.sup, B.rev])], ['Fixed costs', ...col(m => m.fixed, past.fixed, B?.fixed, acct, 1)], ['Operating margin', ...col(m => m.margin, past.margin, B?.margin)], ['% of revenue', ...pc(m => m.margin, [past.margin, past.rev], B && [B.margin, B.rev])]]);
+  const tight = w.f.months.filter(m => m.ot > 0), gone = w.f.months.filter(m => m.away >= .5), capEnd = w.f.months[11].cap, capNow = w.f.start.cap;
+  $('#stafftext').textContent = `Regular hours go from ${whole(capNow)} a month now to ${whole(capEnd)} by ${mName(state.first + 11)}. Demand needs overtime in ${tight.length} of 12 months` + (gone.length ? `, and in ${gone.length} of them even the overtime limit isn't enough.` : ', and stays inside the limit.');
+  capChart(w);
+  $('#hiretext').textContent = `Extra people starting in ${mName(state.first + 1)}, on top of the hires already in the plan.`;
+  $('#hiring').innerHTML = table(['Extra hires', '#Operating margin', '#Against the forecast', '#Overtime hours', '#Unfilled visits'], runs.map(r => [r.n || 'None', acct(r.t.margin), r.n ? fu(r.t.margin - t.margin) : '', whole(r.t.ot), whole(r.t.away)]));
+  $('#hirenote').textContent = top.n === 0 ? (t.ot >= 1 ? `More people would lower margin. The ${whole(t.ot)} overtime hours cost less than another full salary.` : 'The team already has more hours than the visits need, so extra people only add cost.')
+    : top.n === 6 ? `Margin is still rising at 6 extra people, so the plan is short of staff. Add hires under Assumptions and look again.` : `${people(top.n).replace(/^./, c => c.toUpperCase())} gives the best margin, ${money(top.t.margin - t.margin)} more than the forecast.${top.t.away >= 1 ? ` About ${whole(top.t.away)} visits would still go unfilled, but hiring enough people to cover them all costs more than they bring in.` : ' After that, each new hire costs more than they bring in.'}`;
+  $('#rangetext').textContent = `The low and high cases come from the track record below, not from a guess. In 8 of every 10 past checks, actual visits landed between ${pct(w.lo)} and ${pct(w.hi)} of the forecast.`;
+  const c3 = (k, f = acct) => [w.low, w.f, w.high].map(z => f(z.t[k]));
+  $('#range').innerHTML = table(['Next 12 months', '#Low', '#Expected', '#High'], [['Visits delivered', ...c3('visits', whole)], ['Overtime hours', ...c3('ot', whole)], ['Unfilled visits', ...c3('away', whole)], ['Revenue', ...c3('rev')], ['Total costs', ...c3('cost')], ['% margin', ...[w.low, w.f, w.high].map(z => share(z.t.margin, z.t.rev))], ['Operating margin', ...c3('margin')]], true);
+  const safe = cushion(w); $('#cushion').textContent = safe === null ? 'This forecast already loses money, so there is no cushion. Demand, rates or hours per visit have to move before anything else matters.' : safe === 1 ? 'Margin stays above zero at any level of demand, which usually means costs are missing from the file.' : `Demand could fall ${pct(safe)} all year before margin reaches zero, if we kept the same team.`;
+  const m5 = size(sens[0]) || 1, bar = (v, side) => { const i = `<i style="width:${Math.abs(v) / m5 * 58}%;background:var(--${v < 0 ? 'down' : 'up'})"></i>`, n = `<span>${signed(v)}</span>`; return `<div class="${side}">${side === 'l' ? n + i : i + n}</div>`; };
+  $('#matters').innerHTML = `<em></em><span style="text-align:center">5% lower</span><span style="text-align:center">5% higher</span>` + sens.map(s => `<em>${s.n}</em>${bar(s.dn, 'l')}${bar(s.up, 'r')}`).join(''); $('#torkey').innerHTML = key([['var(--up)', 'Helps margin'], ['var(--down)', 'Hurts margin (brackets)']]);
+  const v = sens.find(s => s.n === 'Demand'); $('#matterstext').textContent = v.up < -v.dn * .8 ? `Demand isn't even on both sides. Losing 5% of visits costs ${money(v.dn)}. Gaining 5% ${v.up < 0 ? 'costs' : 'brings in only'} ${money(v.up)}, because the extra visits need overtime and some can't be covered at all.` : '';
+  const q = w.tests[w.how], leanWord = l => Math.abs(l) < .005 ? 'About even' : `${pct(l)} too ${l > 0 ? 'high' : 'low'}`;
+  $('#testtext').textContent = `I went back to each month from ${mName(w.rows[TEST_FROM - 1].k)}, forecast up to ${TEST_AHEAD} months ahead with only what was known then, and compared with what happened. Across ${q.pairs.length} checks, visits missed by ${pct(q.miss)} on average.`;
+  $('#tests').innerHTML = table(['Method', '#Average miss', 'Which way it leans', ''], Object.entries(w.tests).map(([k, r]) => [METHODS[k].name, pct(r.miss), leanWord(r.lean), k === w.how ? '<b>In use</b>' : ''])); histChart(w);
+  const pm = p.margin / 12; $('#margintest').textContent = `Margin is harder to call than visits. On the same checks, monthly margin missed by ${money(w.mt.miss)} on average and came out ${Math.abs(w.mt.lean) < 1 ? 'about even' : `${money(w.mt.lean)} too ${w.mt.lean > 0 ? 'high' : 'low'}`}.${pm > 0 ? ` A typical month earns ${money(pm)}, so treat any single month as a guide and look at the full year.` : ''} The test assumes no planned hires, raises or rate changes, because the file doesn't say what was planned back then.`;
+  const s = w.f.start; $('#starts').innerHTML = table(['Driver', '#Starting value', 'Taken from'], [['Revenue per visit', acct(s.rate, 2), 'Last 3 months'], ['Hours per visit', s.perVisit.toFixed(2), 'Months with overtime in the last 12'], ['Regular hours a month', whole(s.cap), 'Last 3 months'], ['Pay per hour', acct(s.wage, 2), 'Last 3 months, with the overtime premium taken out'], ['Supplies per visit', acct(s.sup, 2), 'Last 3 months'], ['Fixed costs a month', acct(s.fixed), 'Last 3 months']]);
+  $('#months').innerHTML = table(['Month', '#Demand', '#Delivered', '#Regular hours', '#Overtime hours', '#Revenue', '#Total costs', '#Operating margin', '#% margin'], [...w.f.months.map(m => [mName(m.k), whole(m.demand), whole(m.visits), whole(m.cap), whole(m.ot), acct(m.rev), acct(m.cost), acct(m.margin), share(m.margin, m.rev)]), ['12 months', whole(t.demand), whole(t.visits), whole(t.cap), whole(t.ot), acct(t.rev), acct(t.cost), acct(t.margin), share(t.margin, t.rev)]], true);
+  state.x = x; if (!state.edited) writeNote();
+}
+function writeNote() {
+  const w = state.w, t = w.f.t, b = w.b, gap = b.end - b.start, all = [w.low.t.margin, w.high.t.margin, t.margin], top = state.x.top;
+  $('#draft').value = [`Outlook, ${mName(state.first)} to ${mName(state.first + 11)}`,
+    `Operating margin is forecast at ${acct(t.margin)}, or ${share(t.margin, t.rev)} of revenue. The range is ${acct(Math.min(...all))} to ${acct(Math.max(...all))}, based on how far past forecasts missed.`,
+    `${state.compare === 'last' ? `For ${mName(b.first)} to ${mName(b.last)}, that` : 'That'} is ${gapText(gap, NAMES[state.compare])}.`, ...state.x.moved.slice(0, 3).map(s => `${s.name}: ${money(s.value)} ${s.value > 0 ? 'favorable' : 'unfavorable'}. Reason: [add the reason]`),
+    t.away >= 1 ? `Staffing falls short in ${plural(w.f.months.filter(m => m.away >= .5).length, 'month')}, leaving about ${whole(t.away)} visits unfilled.${top.n && top.n < 6 ? ` ${people(top.n).replace(/^./, c => c.toUpperCase())} from ${mName(state.first + 1)} would add ${money(top.t.margin - t.margin)}.` : ''}` : 'Planned staffing covers every visit in the forecast.',
+    `Biggest sensitivity: ${state.x.sens[0].n.toLowerCase()}. A 5% move is worth up to ${money(Math.max(Math.abs(state.x.sens[0].dn), Math.abs(state.x.sens[0].up)))}.`, `Track record: visits missed by ${pct(w.tests[w.how].miss)} on average when tested on past months.`].join('\n\n');
+}
+function excel() {
+  const w = state.w, a = w.a, R = w.rows, n = R.length, e = n + 1, I = r => `Inputs!$B$${r}`, act = (c, k) => `Actuals!$${c}$${e - k + 1}:$${c}$${e}`, s = w.f.start, F = state.first;
+  const inputs = [[{v: 'Rolling forecast inputs', s: 1}], ['Blue numbers are yours to change. Everything else is a formula.'], [{v: 'Where it starts', s: 1}],
+    ['Revenue per visit', {f: `SUM(${act('C', 3)})/SUM(${act('B', 3)})`, v: s.rate, s: 4}, 'Last 3 months'],
+    ['Hours per visit', {f: `IF(COUNTIF(${act('E', 12)},">0")>0,(SUMIF(${act('E', 12)},">0",${act('D', 12)})+SUM(${act('E', 12)}))/SUMIF(${act('E', 12)},">0",${act('B', 12)}),SUM(${act('D', 12)})/SUM(${act('B', 12)}))`, v: s.perVisit, s: 8}, 'Months with overtime in the last 12'],
+    ['Regular hours a month', {f: `AVERAGE(${act('D', 3)})`, v: s.cap, s: 3}, 'Last 3 months'],
+    ['Pay per hour', {f: `SUM(${act('F', 3)})/(SUM(${act('D', 3)})+SUM(${act('E', 3)})*B18)`, v: s.wage, s: 4}, 'Last 3 months, with overtime taken out'],
+    ['Supplies per visit', {f: `SUM(${act('G', 3)})/SUM(${act('B', 3)})`, v: s.sup, s: 4}, 'Last 3 months'], ['Fixed costs a month', {f: `AVERAGE(${act('H', 3)})`, v: s.fixed, s: 2}, 'Last 3 months'], [{v: 'Your assumptions', s: 1}],
+    ...[['Demand above or below forecast, %', a.demand], ['Change in revenue per visit, %', a.price], ['New rate starts in forecast month (1 to 12)', a.priceFrom - F + 1], ['Pay raise, %', a.raise], ['Raise starts in forecast month (1 to 12)', a.raiseFrom - F + 1], ['Turnover each month, %', a.leave], ['Overtime limit, % of regular hours', a.otMax], ['Overtime pay, times the regular rate', a.otMult], ['Paid hours per person a month', a.hours], ['Ramp-up for new hires, months at half speed', a.learn], ['Change in hours per visit, %', a.perVisit], ['Supplies inflation, % a year', a.supUp], ['Change in fixed costs, dollars a month', a.fixed], ['Fixed cost change starts in forecast month (1 to 12)', a.fixedFrom - F + 1]].map(([l, v]) => [l, {v, s: 5}])];
+  const M = w.f.months, t12 = g => sum(M.map(g)), C = i => colName(i + 1), row = (label, fn, val, st, tot) => [label, ...M.map((m, i) => ({f: fn && fn(C(i), i), v: val(m, i), s: st})), ...(tot ? [{f: tot === 1 ? null : tot, v: sum(M.map(val)), s: st}] : [])];
+  const S = r => `SUM(B${r}:M${r})`;
+  const fc = [[{v: 'Line', s: 1}, ...M.map(m => ({v: mName(m.k), s: 1})), {v: '12 months', s: 1}],
+    row('Forecast month', null, (m, i) => i + 1, 3), row(`Visits, before your change (${METHODS[w.how].name.toLowerCase()})`, null, m => m.base, 5), row('New hires starting', null, m => +a.hires[m.k] || 0, 5),
+    row('Demand (visits)', c => `${c}3*(1+${I(11)}/100)`, m => m.demand, 3, S(5)),
+    row('Regular hours', (c, i) => `${i ? C(i - 1) + 6 : I(6)}*(1-${I(16)}/100)+${c}4*${I(19)}`, m => m.cap, 3, S(6)),
+    row('Hours lost while new hires ramp up', c => `MIN(${c}6,SUMPRODUCT(($B$2:$M$2<=${c}2)*($B$2:$M$2>${c}2-${I(20)})*$B$4:$M$4)*${I(19)}*0.5)`, m => m.learning, 3, S(7)),
+    row('Hours needed', c => `${c}5*${I(5)}*(1+${I(21)}/100)`, m => m.needed, 3, S(8)),
+    row('Overtime hours', c => `MIN(MAX(${c}8-(${c}6-${c}7),0),${c}6*${I(17)}/100)`, m => m.ot, 3, S(9)),
+    row('Visits delivered', c => `MIN(${c}5,(${c}6-${c}7+${c}9)/(${I(5)}*(1+${I(21)}/100)))`, m => m.visits, 3, S(10)),
+    row('Unfilled visits', c => `${c}5-${c}10`, m => m.away, 3, S(11)),
+    row('Revenue per visit', c => `${I(4)}*IF(${c}2>=${I(13)},1+${I(12)}/100,1)`, m => m.rate, 4), row('Pay per hour', c => `${I(7)}*IF(${c}2>=${I(15)},1+${I(14)}/100,1)`, m => m.wage, 4), row('Supplies per visit', c => `${I(8)}*(1+${I(22)}/100)^(${c}2/12)`, m => m.sup / m.visits || m.sup, 4),
+    row('Revenue', c => `${c}10*${c}12`, m => m.rev, 2, S(15)), row('Staff cost', c => `(${c}6+${c}9*${I(18)})*${c}13`, m => m.staff, 2, S(16)), row('Supplies', c => `${c}10*${c}14`, m => m.sup, 2, S(17)),
+    row('Fixed costs', c => `MAX(0,${I(9)}+IF(${c}2>=${I(24)},${I(23)},0))`, m => m.fixed, 2, S(18)), row('Operating margin', c => `${c}15-${c}16-${c}17-${c}18`, m => m.margin, 7, S(19)),
+    ...(w.budget ? [row('Budget margin', null, (m, i) => w.budget.months[i].margin, 2, S(20)), row('Above or (below) budget', c => `${c}19-${c}20`, (m, i) => m.margin - w.budget.months[i].margin, 7, S(21))] : [])];
+  const qs = [['B', 'D'], ['E', 'G'], ['H', 'J'], ['K', 'M']], qv = (g, i) => sum(M.slice(i * 3, i * 3 + 3), g), qr = (n, r, g, st) => [n, ...qs.map(([a1, a2], i) => ({f: `SUM(Forecast!${a1}${r}:${a2}${r})`, v: qv(g, i), s: st})), {f: 'SUM(B#:E#)', v: sum(M.map(g)), s: st}];
+  const ql = [[{v: 'P&L by quarter', s: 1}, ...[0, 3, 6, 9].map(i => ({v: span(i), s: 1})), {v: '12 months', s: 1}], qr('Visits delivered', 10, m => m.visits, 3), qr('Revenue', 15, m => m.rev, 2), qr('Staff cost', 16, m => m.staff, 2), qr('Supplies', 17, m => m.sup, 2),
+    ['Contribution margin', ...'BCDEF'.split('').map((c, i) => ({f: `${c}3-${c}4-${c}5`, v: i < 4 ? qv(m => m.rev - m.staff - m.sup, i) : t12(m => m.rev - m.staff - m.sup), s: 7}))], qr('Fixed costs', 18, m => m.fixed, 2),
+    ['Operating margin', ...'BCDEF'.split('').map((c, i) => ({f: `${c}6-${c}7`, v: i < 4 ? qv(m => m.margin, i) : t12(m => m.margin), s: 7}))], ['% of revenue', ...'BCDEF'.split('').map((c, i) => ({f: `IF(${c}3=0,0,${c}8/${c}3)`, v: i < 4 ? rate(qv(m => m.margin, i), qv(m => m.rev, i)) : rate(w.f.t.margin, w.f.t.rev), s: 6}))]].map((r, n) => r.map(c => c && c.f ? {...c, f: c.f.replace(/#/g, n + 1)} : c));
+  const moved = w.b.steps, br = [[{v: `From ${NAMES[state.compare]} to this forecast`, s: 1}, {v: 'Margin', s: 1}], ['Start', {v: w.b.start, s: 2}], ...moved.map(m => [m.name, {v: m.value, s: 2}]), [{v: 'End', s: 1}, {f: `SUM(B2:B${moved.length + 2})`, v: w.b.end, s: 7}], [`Covers ${mName(w.b.first)} to ${mName(w.b.last)}. The steps are values from the page. They don't update when you change the inputs here.`]];
+  const te = [[{v: 'Method', s: 1}, {v: 'Average miss', s: 1}, {v: 'Lean (plus is too high)', s: 1}], ...Object.entries(w.tests).map(([k, r]) => [METHODS[k].name + (k === w.how ? ' (in use)' : ''), {v: r.miss, s: 6}, {v: r.lean, s: 6}]), [`${w.tests[w.how].pairs.length} checks on past months, up to ${TEST_AHEAD} months ahead.`]];
+  const ac = [['Month', ...NEED].map(v => ({v, s: 1})), ...R.map(r => [mName(r.k), {v: r.visits, s: 3}, {v: r.rev, s: 2}, {v: r.reg, s: 3}, {v: r.ot, s: 3}, {v: r.staff, s: 2}, {v: r.sup, s: 2}, {v: r.fixed, s: 2}])];
+  return workbook([{name: 'Forecast', rows: fc, freeze: 1, widths: [46, ...Array(12).fill(11.5), 13]}, {name: 'Quarters', rows: ql, widths: [26, 20, 20, 20, 20, 14]}, {name: 'Inputs', rows: inputs, widths: [50, 14, 38]}, {name: 'What moved', rows: br, widths: [46, 16]}, {name: 'Test', rows: te, widths: [52, 14, 24]}, {name: 'Actuals', rows: ac, freeze: 1, widths: [12, ...Array(7).fill(15)]}]);
+}
+$('#xlsx').onclick = () => { const l = document.createElement('a'); l.href = URL.createObjectURL(excel()); l.download = 'rolling-forecast.xlsx'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000); };
+$('#scen').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pick(+b.dataset.s); $(`[data-s="${b.dataset.s}"]`).focus(); } };
+$('#template').onclick = () => save('rolling-forecast-sample.csv', parseCSV(SAMPLE));
+$('#copy').onclick = e => copyText(e.target, $('#draft').value);
+$('#draft').addEventListener('input', () => state.edited = true);
+$('#fresh').onclick = () => { state.edited = false; writeNote(); };
+csvPanel($('#load'), COLS, t => use(readFile(t)), () => use(readFile(SAMPLE), true));
+bind(state, render); use(readFile(SAMPLE), true);
+$('#line').scrollLeft = 9999; // on a phone, open on the forecast
+</script>
+</body>
+</html>
