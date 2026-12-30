@@ -18,6 +18,8 @@ Finance job posts ask for rolling forecasts, drivers, scenarios and variance ana
 
 [Open the app](https://abishekrajesh.netlify.app/rolling-forecast-builder/)
 
+I also wrote a story about it on Medium: [The Forecast Is $185,178 Short of Budget. I’d Question the Budget First.](https://abishekrajeshh.medium.com/the-forecast-is-185-178-short-of-budget-id-question-the-budget-first-c66976d96d58)
+
 ## What it does
 
 - Upload or paste at least 30 months of totals, or use the sample.
